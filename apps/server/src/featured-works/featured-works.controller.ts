@@ -58,8 +58,13 @@ export class FeaturedWorksController {
 
   @Post('admin/featured-works')
   @UseGuards(JwtAuthGuard, RolesGuard) @Roles('admin', 'superadmin') @ApiBearerAuth()
+  @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Add a work item that an administrator can feature on the homepage' })
-  create(@Body() dto: CreateFeaturedWorkDto, @CurrentUser() admin: AuthenticatedUser) { return this.works.create(dto, admin.id); }
+  create(@Body() dto: CreateFeaturedWorkDto, @CurrentUser() admin: AuthenticatedUser, @UploadedFile() file?: ImageUpload) {
+    if (file && !file.mimetype.startsWith('image/')) throw new BadRequestException('The work image must be an image file.');
+    return this.works.create(dto, admin.id, file);
+  }
 
   @Patch('admin/featured-works/:id')
   @UseGuards(JwtAuthGuard, RolesGuard) @Roles('admin', 'superadmin') @ApiBearerAuth()
@@ -70,9 +75,12 @@ export class FeaturedWorksController {
 
   @Put('admin/featured-works/:id')
   @UseGuards(JwtAuthGuard, RolesGuard) @Roles('admin', 'superadmin') @ApiBearerAuth()
+  @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Edit a portfolio work item' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateFeaturedWorkDto) {
-    return this.works.update(id, dto);
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateFeaturedWorkDto, @UploadedFile() file?: ImageUpload) {
+    if (file && !file.mimetype.startsWith('image/')) throw new BadRequestException('The work image must be an image file.');
+    return this.works.update(id, dto, file);
   }
 
   @Delete('admin/featured-works/:id')

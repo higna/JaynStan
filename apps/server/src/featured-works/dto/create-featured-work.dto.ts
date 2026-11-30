@@ -11,9 +11,6 @@ export class CreateFeaturedWorkDto {
   @IsString() @MinLength(10) @MaxLength(3000)
   description!: string;
 
-  @IsUrl({ protocols: ['https'], require_protocol: true }) @MaxLength(2048)
-  imageUrl!: string;
-
   @IsOptional() @IsUrl({ protocols: ['https'], require_protocol: true }) @MaxLength(2048)
   workUrl?: string;
 

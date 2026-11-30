@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, Code2, FolderKanban, Image, Layers3, MessageSquareText, Palette, Sparkles, Star, Workflow } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Building2, Code2, FolderKanban, Image, Layers3, MessageSquareText, Palette, Sparkles, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SERVICE_CATEGORIES } from '../../domain/service-categories';
 import { useTheme } from '../../context/ThemeContext';
 import { apiRequest } from '../../lib/api';
+import FeaturedWorksMarquee from './FeaturedWorksMarquee';
 
 const serviceIcons = [Code2, Image, Palette, Building2];
 type FeaturedWork = { id: string; title: string; category: string; description: string; imageUrl: string; workUrl: string | null };
@@ -22,8 +23,6 @@ export default function HomePage() {
   const band = light ? 'bg-base-200 border-y border-base-300' : 'bg-[#11120f] border-y border-white/[.07]';
   const card = light ? 'bg-base-100 border-base-300' : 'bg-[#171813] border-white/10';
   const [featuredWorks, setFeaturedWorks] = useState<FeaturedWork[]>([]);
-  const featuredTrack = useRef<HTMLDivElement>(null);
-  const [sliderPaused, setSliderPaused] = useState(false);
   const [stats, setStats] = useState<HomepageStat[]>(initialStats);
   function openSupport() { window.dispatchEvent(new Event('jaynstan:open-support')); }
 
@@ -37,20 +36,6 @@ export default function HomePage() {
       if (items.length === 4) setStats(items);
     }).catch(() => setStats(initialStats));
   }, []);
-
-  useEffect(() => {
-    const track = featuredTrack.current;
-    if (!track || featuredWorks.length < 2 || sliderPaused) return;
-    const timer = window.setInterval(() => {
-      const firstCard = track.querySelector<HTMLElement>('[data-feature-card]');
-      if (!firstCard) return;
-      const step = firstCard.offsetWidth + 16;
-      const end = track.scrollWidth - track.clientWidth;
-      if (track.scrollLeft + step >= end - 8) track.scrollTo({ left: 0, behavior: 'smooth' });
-      else track.scrollBy({ left: step, behavior: 'smooth' });
-    }, 4200);
-    return () => window.clearInterval(timer);
-  }, [featuredWorks.length, sliderPaused]);
 
   return <div className={`overflow-hidden ${page}`}>
     <section className="relative flex min-h-[min(740px,76svh)] items-center overflow-hidden bg-black pb-10 pt-32">
@@ -87,8 +72,8 @@ export default function HomePage() {
     </section>
 
     <section className="mx-auto max-w-screen-2xl px-5 py-20 sm:px-8 lg:py-24">
-      <div className="mb-9 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="font-mono text-[10px] uppercase tracking-[.24em] text-[#a88417]">Selected by JaynStan</p><h2 className="mt-3 font-serif text-4xl sm:text-5xl">Featured works.</h2><p className={`mt-3 max-w-lg text-sm leading-6 ${muted}`}>A selection of up to six works chosen by our team to share with the community.</p></div><div className="flex items-center gap-4"><Link to="/services" className={`inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider transition hover:text-[#a88417] ${muted}`}>Explore services <ArrowRight size={15} /></Link>{featuredWorks.length > 1 && <div className="flex gap-2"><button type="button" onClick={() => featuredTrack.current?.scrollBy({ left: -360, behavior: 'smooth' })} aria-label="Previous featured works" className={`rounded-full border p-2 transition hover:border-[#a88417] hover:text-[#a88417] ${light ? 'border-base-300' : 'border-white/15'}`}><ArrowLeft size={16} /></button><button type="button" onClick={() => featuredTrack.current?.scrollBy({ left: 360, behavior: 'smooth' })} aria-label="Next featured works" className={`rounded-full border p-2 transition hover:border-[#a88417] hover:text-[#a88417] ${light ? 'border-base-300' : 'border-white/15'}`}><ArrowRight size={16} /></button></div>}</div></div>
-      {featuredWorks.length ? <div className="relative left-1/2 w-screen -translate-x-1/2" onMouseEnter={() => setSliderPaused(true)} onMouseLeave={() => setSliderPaused(false)} onFocus={() => setSliderPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSliderPaused(false); }}><div className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r ${light ? 'from-base-100' : 'from-[#0d0e0b]'} to-transparent sm:w-12`} /><div ref={featuredTrack} role="region" aria-label="Featured works slider" tabIndex={0} className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pb-4 sm:px-8 lg:px-12 [scrollbar-width:thin]">{featuredWorks.slice(0, 6).map((work) => { const category = SERVICE_CATEGORIES.find((item) => item.id === work.category); return <article data-feature-card key={work.id} className={`group w-[80%] shrink-0 snap-start overflow-hidden rounded-2xl border sm:w-[calc(44%-0.5rem)] lg:w-[calc(24%-0.75rem)] ${card}`}><div className="relative aspect-[2/1] overflow-hidden"><img src={work.imageUrl} alt={work.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105"/><span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/65 px-3 py-1.5 font-mono text-[9px] uppercase tracking-wider text-white backdrop-blur">{category?.name ?? work.category}</span><span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#e6c34f] px-2.5 py-1.5 text-[9px] font-bold uppercase text-[#17170f]"><Star size={11} fill="currentColor"/>Featured</span></div><div className="p-4"><h3 className="truncate font-serif text-xl">{work.title}</h3><p className={`mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 ${muted}`}>{work.description}</p>{work.workUrl && <a href={work.workUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#a88417]">View work <ArrowUpRight size={13}/></a>}</div></article>; })}</div><div className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l ${light ? 'from-base-100' : 'from-[#0d0e0b]'} to-transparent sm:w-12`} /></div> : <div className={`rounded-2xl border border-dashed p-8 text-center sm:p-12 ${light ? 'border-base-content/20' : 'border-white/15'}`}><FolderKanban size={25} className="mx-auto text-[#a88417]" /><p className="mt-4 font-serif text-2xl">New work is on the way.</p><p className={`mt-2 text-sm ${muted}`}>The JaynStan team will feature selected work here.</p></div>}
+      <div className="mb-9 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="font-mono text-[10px] uppercase tracking-[.24em] text-[#a88417]">Selected by JaynStan</p><h2 className="mt-3 font-serif text-4xl sm:text-5xl">Featured works.</h2><p className={`mt-3 max-w-lg text-sm leading-6 ${muted}`}>A selection of up to six works chosen by our team to share with the community.</p></div><Link to="/services" className={`inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider transition hover:text-[#a88417] ${muted}`}>Explore services <ArrowRight size={15}/></Link></div>
+      <FeaturedWorksMarquee works={featuredWorks.slice(0, 6)} light={light} muted={muted} card={card}/>
     </section>
 
     <section className={band}>

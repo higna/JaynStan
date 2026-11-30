@@ -78,9 +78,10 @@ export class FeaturedWorksService {
     return { deleted: true };
   }
 
-  async create(input: WorkInput & { imageUrl: string }, adminId: string) {
+  async create(input: WorkInput, adminId: string, file?: ImageUpload) {
     this.validateContent(input);
-    return this.insertWork(input, input.imageUrl, adminId);
+    const imageUrl = await this.uploadWorkImage(file);
+    return this.insertWork(input, imageUrl, adminId);
   }
 
   private async insertWork(input: WorkInput, imageUrl: string, creatorId: string) {
@@ -112,14 +113,17 @@ export class FeaturedWorksService {
     });
   }
 
-  async update(id: string, input: WorkInput & { imageUrl: string }) {
+  async update(id: string, input: WorkInput, file?: ImageUpload) {
     this.validateContent(input);
+    const existing = await this.database.query<{ image_url: string }>('SELECT image_url FROM featured_works WHERE id=$1', [id]);
+    if (!existing.rowCount) throw new NotFoundException('Work item not found.');
+    const imageUrl = file ? await this.uploadWorkImage(file) : existing.rows[0].image_url;
     const result = await this.database.query(
       `UPDATE featured_works SET title = $2, category = $3, description = $4, image_url = $5,
          work_url = $6, content_type = $7, content_body = $8, offer = $9, starts_at = $10, ends_at = $11, updated_at = now() WHERE id = $1
        RETURNING id, title, category, description, image_url AS "imageUrl", work_url AS "workUrl", content_type AS "contentType",
          content_body AS body, offer, starts_at AS "startsAt", ends_at AS "endsAt", is_featured AS "isFeatured"`,
-      [id, input.title.trim(), input.category, input.description.trim(), input.imageUrl.trim(), input.workUrl?.trim() || null,
+      [id, input.title.trim(), input.category, input.description.trim(), imageUrl, input.workUrl?.trim() || null,
         input.contentType ?? 'project', input.body?.trim() || null, input.offer?.trim() || null, input.startsAt || null, input.endsAt || null],
     );
     if (!result.rowCount) throw new NotFoundException('Work item not found.');
@@ -149,5 +153,12 @@ export class FeaturedWorksService {
       }
     }
     if (kind === 'writing' && !input.body?.trim()) throw new BadRequestException('Writing content requires a body.');
+  }
+
+  private async uploadWorkImage(file?: ImageUpload) {
+    if (!file) throw new BadRequestException('Choose a cover image for this work.');
+    if (!file.mimetype.startsWith('image/')) throw new BadRequestException('The work image must be an image file.');
+    try { return await this.cloudinary.uploadImage(file, 'portfolio'); }
+    catch { throw new ServiceUnavailableException('Image upload is unavailable. Please check Cloudinary configuration and try again.'); }
   }
 }

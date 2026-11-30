@@ -99,3 +99,19 @@ button:disabled,
 .dashboard-shell main section[class~="p-5"] {
   padding: 1rem !important;
 }
+
+@keyframes featured-works-loop {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.featured-works-viewport { overflow: hidden; }
+.featured-works-animate { animation: featured-works-loop linear infinite; }
+.featured-works-viewport:hover .featured-works-animate,
+.featured-works-viewport:focus-within .featured-works-animate { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .featured-works-viewport { overflow-x: auto; }
+  .featured-works-animate { animation: none; }
+  .featured-works-sequence[aria-hidden="true"] { display: none; }
+}
