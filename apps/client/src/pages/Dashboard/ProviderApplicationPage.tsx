@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ComponentType } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, CheckCircle2, Clock3, FileText, Phone, ShieldCheck, XCircle } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';

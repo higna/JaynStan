@@ -1,9 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { dirname, join } from 'node:path';
-import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ConfigService } from '@nestjs/config';
+import { runMigrations } from './migration-runner.js';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
@@ -42,25 +42,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async runMigrations(): Promise<void> {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        version varchar(200) PRIMARY KEY,
-        applied_at timestamptz NOT NULL DEFAULT now()
-      )
-    `);
-
     const migrationDir = join(dirname(fileURLToPath(import.meta.url)), 'migrations');
-    const files = (await readdir(migrationDir)).filter((file) => file.endsWith('.sql')).sort();
-    for (const file of files) {
-      const applied = await this.pool.query('SELECT 1 FROM schema_migrations WHERE version = $1', [file]);
-      if (applied.rowCount) continue;
-
-      const sql = await readFile(join(migrationDir, file), 'utf8');
-      await this.transaction(async (client) => {
-        await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [file]);
-      });
-      this.logger.log(`Applied database migration ${file}`);
-    }
+    await runMigrations(this.pool, migrationDir, (file) => this.logger.log(`Applied database migration ${file}`));
   }
 }

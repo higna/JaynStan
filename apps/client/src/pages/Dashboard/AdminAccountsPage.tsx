@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, MailPlus, ShieldCheck, UserPlus, UsersRound } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ImagePlus, MailPlus, ShieldCheck, UserPlus, UsersRound } from 'lucide-react';
 import { Link } from 'react-router';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 
-type CreatedAccount = { id: string; fullName: string; email: string; role: 'user' | 'admin'; message: string };
+type AccountRole = 'user' | 'staff' | 'admin';
+type CreatedAccount = { id: string; fullName: string; email: string; role: AccountRole; message: string };
 
 export default function AdminAccountsPage() {
   const { token, user } = useAuth();
@@ -17,7 +18,7 @@ export default function AdminAccountsPage() {
   const field = light ? 'border-base-300 bg-base-100 text-base-content' : 'border-white/15 bg-white/[.04] text-white';
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'user' | 'admin'>('user');
+  const [role, setRole] = useState<AccountRole>('user');
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedAccount | null>(null);
 
@@ -41,15 +42,15 @@ export default function AdminAccountsPage() {
 
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(18rem,.85fr)]">
       <form onSubmit={submit} className={`rounded-3xl border p-5 shadow-sm sm:p-7 ${panel}`}><div className="mb-6 flex items-center gap-3"><span className="rounded-xl bg-[#a88417]/10 p-3 text-[#a88417]"><UserPlus size={20}/></span><div><h2 className="font-serif text-2xl">Invite a platform member</h2><p className={`text-xs ${muted}`}>A unique email is required for each account.</p></div></div>
-        {created && <div role="status" className={`mb-5 flex items-start gap-3 rounded-2xl border p-4 ${light ? 'border-emerald-300 bg-emerald-50' : 'border-emerald-300/20 bg-emerald-300/[.06]'}`}><CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={18}/><div className="min-w-0"><p className="text-sm font-semibold">Invitation sent to {created.fullName}</p><p className={`mt-1 break-all text-xs ${muted}`}>{created.email} · {created.role === 'user' ? 'Staff' : 'Administrator'}</p><p className={`mt-2 text-xs ${muted}`}>{created.message}</p></div></div>}
+        {created && <div role="status" className={`mb-5 flex items-start gap-3 rounded-2xl border p-4 ${light ? 'border-emerald-300 bg-emerald-50' : 'border-emerald-300/20 bg-emerald-300/[.06]'}`}><CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={18}/><div className="min-w-0"><p className="text-sm font-semibold">Invitation sent to {created.fullName}</p><p className={`mt-1 break-all text-xs ${muted}`}>{created.email} · {created.role === 'user' ? 'Invoice user' : created.role === 'staff' ? 'Staff' : 'Administrator'}</p><p className={`mt-2 text-xs ${muted}`}>{created.message}</p></div></div>}
         <div className="grid gap-4 sm:grid-cols-2"><label className={`space-y-2 text-sm ${light ? 'text-base-content/75' : 'text-white/70'}`}><span>Full name</span><input required minLength={2} maxLength={160} value={fullName} onChange={(event) => setFullName(event.target.value)} autoComplete="name" className={`input w-full ${field}`} placeholder="Name"/></label><label className={`space-y-2 text-sm ${light ? 'text-base-content/75' : 'text-white/70'}`}><span>Email address</span><input required type="email" maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className={`input w-full ${field}`} placeholder="name@example.com"/></label>
-          {isSuperadmin && <label className={`space-y-2 text-sm ${light ? 'text-base-content/75' : 'text-white/70'}`}><span>Account role</span><select value={role} onChange={(event) => setRole(event.target.value as 'user' | 'admin')} className={`select w-full ${field}`}><option value="user">Staff / work advertiser</option><option value="admin">Administrator</option></select></label>}
+          <label className={`space-y-2 text-sm ${light ? 'text-base-content/75' : 'text-white/70'}`}><span>Account role</span><select value={role} onChange={(event) => setRole(event.target.value as AccountRole)} className={`select w-full ${field}`}><option value="user">Invoice user</option><option value="staff">Staff (publishing + invoices)</option>{isSuperadmin && <option value="admin">Administrator (full access)</option>}</select></label>
         </div>
         <div className={`mt-5 flex items-start gap-3 rounded-2xl border p-4 ${light ? 'border-base-300 bg-base-200/60' : 'border-white/10 bg-white/[.025]'}`}><MailPlus size={17} className="mt-0.5 shrink-0 text-[#a88417]"/><p className={`text-xs leading-5 ${muted}`}>The invite email contains a unique one-time link that expires in one hour. Setting a password activates the account and verifies its email.</p></div>
         <button disabled={saving} className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#e6c34f] px-6 py-3 text-sm font-bold text-[#17170f] transition hover:bg-[#f0d56f] disabled:opacity-50">{saving ? 'Creating account…' : 'Create account and send invite'}<ShieldCheck size={16}/></button>
       </form>
 
-      <aside className={`rounded-3xl border p-5 shadow-sm sm:p-6 ${panel}`}><p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#a88417]">Access levels</p><h2 className="mt-1 font-serif text-2xl">The right access from day one.</h2><div className="mt-5 space-y-4"><AccessInfo icon={UsersRound} title="Staff member" copy="Can apply to advertise work. Provider publishing starts after approval." muted={muted}/><AccessInfo icon={ShieldCheck} title="Administrator" copy="Has immediate publishing access and can manage the platform dashboard." muted={muted}/></div><p className={`mt-5 border-t pt-4 text-xs leading-5 ${muted} ${light ? 'border-base-300' : 'border-white/10'}`}>{isSuperadmin ? 'You can invite either access level.' : 'Only a superadmin can invite administrator accounts.'}</p></aside>
+      <aside className={`rounded-3xl border p-5 shadow-sm sm:p-6 ${panel}`}><p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-[#a88417]">Access levels</p><h2 className="mt-1 font-serif text-2xl">The right access from day one.</h2><div className="mt-5 space-y-4"><AccessInfo icon={UsersRound} title="Invoice user" copy="Gets the invoice and rate-card workspace with a three-day trial. Cannot publish portfolio work." muted={muted}/><AccessInfo icon={ImagePlus} title="Staff" copy="Can publish portfolio work and use the invoice workspace with the same membership terms." muted={muted}/><AccessInfo icon={ShieldCheck} title="Administrator" copy="Has full application access, invoice access without a membership, and can manage platform settings and user access." muted={muted}/></div><p className={`mt-5 border-t pt-4 text-xs leading-5 ${muted} ${light ? 'border-base-300' : 'border-white/10'}`}>{isSuperadmin ? 'You can invite invoice users, staff, or administrators.' : 'You can invite invoice users or staff. Only a superadmin can invite administrators.'}</p></aside>
     </div>
   </div>;
 }

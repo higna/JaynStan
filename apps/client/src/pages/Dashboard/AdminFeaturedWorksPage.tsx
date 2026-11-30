@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, ImagePlus, Pencil, Star, Trash2, X } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { SERVICE_CATEGORIES, type ServiceCategoryId } from '../../domain/service-categories';

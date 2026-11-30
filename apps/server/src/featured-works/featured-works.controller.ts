@@ -26,12 +26,12 @@ export class FeaturedWorksController {
   listPortfolio() { return this.works.listPortfolio(); }
 
   @Get('provider/works')
-  @UseGuards(JwtAuthGuard) @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard) @Roles('staff', 'admin', 'superadmin') @ApiBearerAuth()
   @ApiOperation({ summary: 'List the current provider’s advertised work' })
   listMine(@CurrentUser() user: AuthenticatedUser) { return this.works.listMine(user.id); }
 
   @Post('provider/works')
-  @UseGuards(JwtAuthGuard) @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard) @Roles('staff', 'admin', 'superadmin') @ApiBearerAuth()
   @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024 } }))
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', required: ['title', 'category', 'description', 'image'], properties: {
@@ -41,11 +41,11 @@ export class FeaturedWorksController {
   @ApiOperation({ summary: 'Advertise provider work after the application is approved; upload image to Cloudinary' })
   createProviderWork(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateProviderWorkDto, @UploadedFile() file?: ImageUpload) {
     if (file && !file.mimetype.startsWith('image/')) throw new BadRequestException('The work image must be an image file.');
-    return this.works.createProviderWork(user.id, dto, file, user.role === 'admin' || user.role === 'superadmin');
+    return this.works.createProviderWork(user.id, dto, file, true);
   }
 
   @Delete('provider/works/:id')
-  @UseGuards(JwtAuthGuard) @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard) @Roles('staff', 'admin', 'superadmin') @ApiBearerAuth()
   @ApiOperation({ summary: 'Remove the current provider’s work' })
   removeMine(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.works.removeMine(user.id, id);

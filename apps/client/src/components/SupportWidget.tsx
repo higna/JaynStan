@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUp, LifeBuoy, MessageCircle, Send, X } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../lib/toast';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 

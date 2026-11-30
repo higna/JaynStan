@@ -8,6 +8,7 @@ export class HealthPageService {
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JaynStan API Health</title>
+  <link rel="icon" type="image/png" href="/JS.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -26,7 +27,7 @@ export class HealthPageService {
   <section class="grid">
     <article class="card"><h2>Service</h2><div class="row"><span class="name">Uptime</span><span class="value" id="uptime">-</span></div><div class="row"><span class="name">Version</span><span class="value" id="version">-</span></div><div class="row"><span class="name">Process</span><span class="state pending" id="process">Pending</span></div></article>
     <article class="card"><h2>Dependencies</h2><div class="row"><span class="name">PostgreSQL</span><span class="state pending" id="postgres">Pending</span></div><div class="row"><span class="name">Redis</span><span class="state pending" id="redis">Pending</span></div></article>
-    <article class="card"><h2>Keep alive</h2><div class="keephead"><div><div class="keepname">Keep this service awake</div><div class="hint">Self ping every 10 minutes when enabled</div></div><button class="switch" id="keepSwitch" type="button" aria-label="Toggle keep alive"></button></div><div class="pingline"><button class="button" id="ping" type="button">Ping now</button><span class="pingresult" id="pingResult"></span></div><div class="stats" id="keepStats">Loading keep-alive state…</div></article>
+    <article class="card"><h2>Keep alive</h2><div class="keephead"><div><div class="keepname">Service keep-alive</div><div class="hint">Toggle this setting from the authenticated admin overview</div></div><span class="state pending" id="keepStatus">Loading</span></div><div class="stats" id="keepStats">Loading keep-alive state…</div></article>
     <article class="card"><h2>Endpoints</h2><div class="row"><span class="name">Liveness</span><a class="value" href="/health/live">/health/live</a></div><div class="row"><span class="name">Readiness</span><a class="value" href="/health/ready">/health/ready</a></div><div class="row"><span class="name">Status data</span><a class="value" href="/health/data">/health/data</a></div></article>
   </section><footer>Last refreshed <span id="refreshed">-</span> · auto refresh every 10 seconds</footer>
 </main>
@@ -34,11 +35,9 @@ export class HealthPageService {
   const $=id=>document.getElementById(id);
   const formatUptime=s=>{s=Math.floor(s||0);const d=Math.floor(s/86400);const h=Math.floor(s%86400/3600);const m=Math.floor(s%3600/60);return (d?d+'d ':'')+(h?h+'h ':'')+(m?m+'m ':'')+(s%60)+'s'};
   function setState(id,ok){const el=$(id);el.className='state '+(ok?'up':'down');el.textContent=ok?'Up':'Down'}
-  function updateKeepAlive(k){$('keepSwitch').classList.toggle('on',!!k.enabled);const lines=['Status: '+(k.enabled?'enabled':'disabled'),'Interval: '+k.intervalMinutes+' min','Ping count: '+k.pingCount,'Target: '+k.pingUrl,'Last ping: '+(k.lastPingAt?new Date(k.lastPingAt).toLocaleString():'-')+(k.lastPingAt?(k.lastPingOk?' (ok)':' (failed)'):'')];$('keepStats').textContent=lines.join(' · ')+(k.lastPingError?' · Error: '+k.lastPingError:'')}
+  function updateKeepAlive(k){$('keepStatus').className='state '+(k.enabled?'up':'down');$('keepStatus').textContent=k.enabled?'Enabled':'Disabled';const lines=['Interval: '+k.intervalMinutes+' min','Ping count: '+k.pingCount,'Target: '+k.pingUrl,'Last ping: '+(k.lastPingAt?new Date(k.lastPingAt).toLocaleString():'-')+(k.lastPingAt?(k.lastPingOk?' (ok)':' (failed)'):'')];$('keepStats').textContent=lines.join(' · ')+(k.lastPingError?' · Error: '+k.lastPingError:'')}
   async function refresh(){try{const res=await fetch('/health/data',{cache:'no-store'});const d=await res.json();const checks=d.checks||{};const db=checks.postgres==='connected';const redis=checks.redis==='connected';$('uptime').textContent=formatUptime(d.uptime);$('version').textContent=d.version||'-';setState('process',true);setState('postgres',db);setState('redis',redis);const ok=d.status==='ok';$('orb').className='orb '+(ok?'ok':'warn');$('overall').textContent=ok?'All systems operational':'Service degraded';$('overallMeta').textContent='PostgreSQL '+(db?'reachable':'unavailable')+' · Redis '+(redis?'reachable':'unavailable');if(d.keepAlive)updateKeepAlive(d.keepAlive);$('refreshed').textContent=new Date().toLocaleTimeString()}catch{$('orb').className='orb err';$('overall').textContent='Health data unavailable';$('overallMeta').textContent='Could not reach the API';setState('process',false);setState('postgres',false);setState('redis',false)}}
-  async function toggle(){const b=$('keepSwitch');b.disabled=true;try{const r=await fetch('/health/keep-alive/toggle',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.message||'HTTP '+r.status);updateKeepAlive(d);refresh()}catch(e){$('keepStats').textContent='Could not change setting: '+e.message}finally{b.disabled=false}}
-  async function ping(){const b=$('ping');const out=$('pingResult');b.disabled=true;out.className='pingresult';out.textContent='Pinging…';try{const r=await fetch('/health/ping',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.message||'HTTP '+r.status);out.className='pingresult '+(d.ok?'ok':'err');out.textContent=d.ok?'Success · '+d.url:'Failed · '+(d.error||'Unknown error');refresh()}catch(e){out.className='pingresult err';out.textContent='Ping request failed · '+e.message}finally{b.disabled=false}}
-  $('refresh').addEventListener('click',refresh);$('keepSwitch').addEventListener('click',toggle);$('ping').addEventListener('click',ping);refresh();setInterval(refresh,10000);
+  $('refresh').addEventListener('click',refresh);refresh();setInterval(refresh,10000);
 </script></body></html>`;
   }
 }

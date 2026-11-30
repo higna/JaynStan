@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { SupportModule } from './support/support.module.js';
 import { FeaturedWorksModule } from './featured-works/featured-works.module.js';
 import { SiteSettingsModule } from './site-settings/site-settings.module.js';
+import { InvoicesModule } from './invoices/invoices.module.js';
 
 const rootEnvPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../.env');
 
@@ -24,6 +25,7 @@ const rootEnvPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../.
     SupportModule,
     FeaturedWorksModule,
     SiteSettingsModule,
+    InvoicesModule,
     HealthModule,
   ],
   controllers: [AppController],

@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AlertCircle, ArrowLeft, LoaderCircle } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import { useAuth, type AuthUser } from '../../context/AuthContext';
+import { useAuth, type AuthResult } from '../../context/AuthContext';
 import { AuthShell } from './LoginPage';
 
-type AuthResult = { accessToken: string; tokenType: 'Bearer'; user: AuthUser };
 
 export default function GoogleCallbackPage() {
   const [searchParams] = useSearchParams();

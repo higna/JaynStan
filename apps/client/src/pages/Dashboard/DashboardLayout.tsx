@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { BriefcaseBusiness, ChartNoAxesColumnIncreasing, ChevronDown, ChevronLeft, ClipboardList, ImagePlus, LayoutDashboard, LifeBuoy, Link2, LogOut, Menu, Moon, Sparkles, Star, Sun, UserPlus, UserRound, X } from 'lucide-react';
+import { BriefcaseBusiness, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, FilePlus2, FileText, ImagePlus, LayoutDashboard, LifeBuoy, Link2, LogOut, Menu, Moon, ReceiptText, Settings2, Star, Sun, UserPlus, UserRound, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 
 export default function DashboardLayout() {
   const { user, ready, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState({ Admin: true, Users: true });
-  const navigate = useNavigate();
   const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState({ Admin: true, Users: true, Invoice: true });
+  const navigate = useNavigate();
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
   const isLight = theme === 'bumblebee';
 
@@ -20,8 +20,8 @@ export default function DashboardLayout() {
   const workspaceItems = [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
     { to: '/dashboard/profile', label: 'My profile', icon: UserRound },
-    ...(!isAdmin ? [{ to: '/dashboard/provider-application', label: 'Provider application', icon: BriefcaseBusiness }] : []),
-    { to: '/dashboard/my-work', label: 'Advertise work', icon: ImagePlus },
+    ...(user?.role === 'staff' ? [{ to: '/dashboard/provider-application', label: 'Provider application', icon: BriefcaseBusiness }] : []),
+    ...(user?.role === 'staff' || isAdmin ? [{ to: '/dashboard/my-work', label: 'Advertise work', icon: ImagePlus }] : []),
   ];
   const adminGroups = isAdmin ? [
     { label: 'Admin', items: [
@@ -36,6 +36,13 @@ export default function DashboardLayout() {
       { to: '/dashboard/admin/provider-applications', label: 'Applications', icon: ClipboardList },
     ] },
   ] : [];
+  const invoiceItems = [
+    { to: '/dashboard/invoices', label: 'Overview', icon: FileText },
+    { to: '/dashboard/invoices/setup', label: 'Business profile', icon: Settings2 },
+    { to: '/dashboard/invoices/rate-card', label: 'Rate card', icon: ReceiptText },
+    { to: '/dashboard/invoices/create', label: 'Create invoice', icon: FilePlus2 },
+    { to: '/dashboard/invoices/history', label: 'Invoice history', icon: ReceiptText },
+  ];
 
   return <div className={`dashboard-shell min-h-screen ${isLight ? 'bg-base-100 text-base-content' : 'bg-[#0d0e0b] text-[#f4f1e8]'}`}>
     <header className={`sticky top-0 z-40 flex h-16 items-center justify-between border-b px-4 backdrop-blur-xl sm:px-7 ${isLight ? 'border-base-300 bg-base-100/90' : 'border-white/10 bg-[#11120f]/90'}`}>
@@ -53,10 +60,16 @@ export default function DashboardLayout() {
 
     <div className="flex w-full">
       {mobileOpen && <button aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="fixed inset-0 top-16 z-20 bg-black/60 md:hidden" />}
-      <aside className={`${mobileOpen ? 'translate-x-0' : '-translate-x-full'} fixed bottom-0 left-0 top-16 z-30 w-72 border-r p-4 transition-transform md:sticky md:top-16 md:block md:h-[calc(100vh-4rem)] md:translate-x-0 ${isLight ? 'border-base-300 bg-base-100' : 'border-white/10 bg-[#11120f]'}`}>
-        <nav className="space-y-1">
+      <aside className={`${mobileOpen ? 'translate-x-0' : '-translate-x-full'} fixed bottom-0 left-0 top-16 z-30 w-72 overflow-y-auto overscroll-contain border-r p-4 transition-transform md:sticky md:top-16 md:block md:h-[calc(100vh-4rem)] md:translate-x-0 ${isLight ? 'border-base-300 bg-base-100' : 'border-white/10 bg-[#11120f]'}`}>
+        <nav className="min-h-full space-y-1 pb-8">
           <p className={`mb-2 px-3 font-mono text-[10px] uppercase tracking-[.2em] ${isLight ? 'text-base-content/40' : 'text-white/35'}`}>Workspace</p>
           {workspaceItems.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} onClick={() => setMobileOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'border border-[#e6c34f]/20 bg-[#e6c34f]/10 text-[#a88417]' : isLight ? 'text-base-content/65 hover:bg-base-200 hover:text-base-content' : 'text-white/60 hover:bg-white/5 hover:text-white'}`}><Icon size={17} />{label}</NavLink>)}
+          <section className="pt-2">
+            <button type="button" onClick={() => setExpandedGroups((current) => ({ ...current, Invoice: !current.Invoice }))} aria-expanded={expandedGroups.Invoice} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 font-mono text-[10px] uppercase tracking-[.2em] ${location.pathname.startsWith('/dashboard/invoices') ? 'text-[#a88417]' : isLight ? 'text-base-content/45' : 'text-white/40'}`}><span>Invoice</span><ChevronDown size={14} className={`transition-transform ${expandedGroups.Invoice ? 'rotate-180' : ''}`} /></button>
+            {expandedGroups.Invoice && <div className="mt-1 space-y-1">
+              {invoiceItems.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === '/dashboard/invoices'} onClick={() => setMobileOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'border border-[#e6c34f]/20 bg-[#e6c34f]/10 text-[#a88417]' : isLight ? 'text-base-content/65 hover:bg-base-200 hover:text-base-content' : 'text-white/60 hover:bg-white/5 hover:text-white'}`}><Icon size={17} />{label}</NavLink>)}
+            </div>}
+          </section>
           {adminGroups.map(({ label, items }) => {
             const isExpanded = expandedGroups[label as keyof typeof expandedGroups];
             const groupIsActive = items.some((item) => location.pathname === item.to);
@@ -66,15 +79,9 @@ export default function DashboardLayout() {
             </section>;
           })}
         </nav>
-        <div className={`mt-8 rounded-2xl border p-4 ${isLight ? 'border-base-300 bg-base-200' : 'border-white/10 bg-white/[.025]'}`}>
-          <Sparkles size={17} className="text-[#e6c34f]" />
-          <p className="mt-3 text-sm font-semibold">Share your work</p>
-          <p className={`mt-1 text-xs leading-5 ${isLight ? 'text-base-content/55' : 'text-white/50'}`}>Apply to become a provider to publish services and portfolio work.</p>
-          <Link to="/dashboard/provider-application" onClick={() => setMobileOpen(false)} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#e6c34f]">Provider application <ChevronLeft className="rotate-180" size={14} /></Link>
-        </div>
       </aside>
       <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-screen-2xl px-4 py-6 pb-16 sm:px-6 lg:px-8"><Outlet /></div>
+        <div className="mx-auto w-full max-w-[1800px] px-4 py-6 pb-16 sm:px-6 lg:px-8"><Outlet /></div>
       </main>
     </div>
   </div>;

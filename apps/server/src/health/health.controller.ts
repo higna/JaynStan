@@ -1,6 +1,9 @@
-import { Controller, Get, Header, Post, Res } from '@nestjs/common';
+import { Controller, Get, Header, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { AppService } from '../app.service.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { HealthPageService } from './health-page.service.js';
 import { KeepAliveService } from './keep-alive.service.js';
 
@@ -44,12 +47,23 @@ export class HealthController {
     };
   }
 
+  @Get('keep-alive')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'superadmin')
+  getKeepAliveState() {
+    return this.keepAlive.getState();
+  }
+
   @Post('keep-alive/toggle')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'superadmin')
   toggleKeepAlive() {
     return this.keepAlive.toggle();
   }
 
   @Post('ping')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'superadmin')
   ping() {
     return this.keepAlive.manualPing();
   }

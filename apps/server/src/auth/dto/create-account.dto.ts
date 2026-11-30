@@ -7,6 +7,6 @@ export class CreateAccountDto {
   @IsEmail() @MaxLength(320)
   email!: string;
 
-  @IsOptional() @IsIn(['user', 'admin'])
-  role?: 'user' | 'admin';
+  @IsOptional() @IsIn(['user', 'staff', 'admin'])
+  role?: 'user' | 'staff' | 'admin';
 }

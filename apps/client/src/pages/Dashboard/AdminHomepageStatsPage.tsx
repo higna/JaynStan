@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChartNoAxesColumnIncreasing, Save } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';

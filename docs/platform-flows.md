@@ -7,8 +7,8 @@ This document records the agreed product flow for account access, provider onboa
 | Actor | Capabilities |
 | --- | --- |
 | Guest | Browse the collective portfolio and contact JaynStan through support. Cannot create an account-scoped support ticket. |
-| User | All guest access, account profile, support tickets, and provider application. Inquiries are coordinated by the JaynStan team. |
-| Admin | Review provider applications, manage public service listings, and manage support tickets. |
+| User | All guest access, account profile, support tickets, provider application, and invoice/rate-card workspace. Inquiries are coordinated by the JaynStan team. |
+| Admin | Review provider applications, manage public service listings and support tickets, use invoice tools, and grant invoice membership access. |
 | Superadmin | All admin capabilities plus elevated account and administrator management. |
 
 Role checks belong on the API. Hiding a client control is not authorization. Provider approval must not grant admin privileges.
@@ -108,3 +108,11 @@ The implementation can be delivered in vertical slices with these route groups:
 - `featured_works`: admin-curated homepage portfolio items, categories, image links, and optional project URLs.
 
 Keep account roles, provider approval, listing visibility, and support-ticket status as separate fields. This prevents provider approval from accidentally granting administrative access.
+
+## Invoices, rate cards, and membership
+
+1. Accounts remain admin-created. When an invited account sets its first password, a three-day invoice trial starts. Public signup is not part of this flow.
+2. Any signed-in user can register one business profile with a logo, contact information, currency, tax percentage, display toggles, and one of five document templates. This does not require provider approval and does not publish the business on JaynStan.
+3. During trial or active membership, the account can maintain priced services, create invoices, download invoice PDFs, and download a rate-card PDF. The server calculates tax and total values. Invoices retain snapshots of their items, business details, tax, and template so later edits do not alter past invoices.
+4. Admin and superadmin accounts have invoice access automatically. Admins can grant or extend a user's access without payment. Regular users need an annual NGN membership after the trial; checkout is initialized and verified server-side through Paystack before access is extended.
+5. Invoice membership is separate from platform role and provider approval. Invoice access does not allow a user to advertise work or bypass provider review.

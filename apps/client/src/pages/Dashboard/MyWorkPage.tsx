@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpRight, BookOpen, ImagePlus, Layers3, Star, Trash2, Video, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, BookOpen, ImagePlus, Layers3, ShieldCheck, Star, Trash2, Video, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { SERVICE_CATEGORIES, type ServiceCategoryId } from '../../domain/service-categories';
@@ -29,14 +29,13 @@ export default function MyWorkPage() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [applicationResult, workResult] = await Promise.all([
-        apiRequest<Application>('/provider-applications/me', {}, token),
-        apiRequest<Work[]>('/provider/works', {}, token),
-      ]);
+      const applicationResult = await apiRequest<Application>('/provider-applications/me', {}, token);
+      if (user?.role === 'user') { setApplication(applicationResult); setWorks([]); return; }
+      const workResult = await apiRequest<Work[]>('/provider/works', {}, token);
       setApplication(applicationResult); setWorks(workResult);
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not load your work.'); }
     finally { setLoading(false); }
-  }, [token]);
+  }, [token, user?.role]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -68,12 +67,12 @@ export default function MyWorkPage() {
   }
 
   if (loading) return <div className="py-20 text-center text-sm text-white/50">Loading your work…</div>;
-  if (application?.status !== 'approved' && user?.role === 'user') return <div className="w-full space-y-6"><header className="relative overflow-hidden rounded-3xl bg-[#090a08] p-6 pt-9 text-white sm:p-8 sm:pt-10"><span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-white"/><span aria-hidden className="absolute inset-x-0 top-1 h-[5px] bg-[#e6c34f]"/><p className="font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#e6c34f]">Collective portfolio</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">Advertise your work</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-white">Publishing access opens after your provider application is approved. Client enquiries remain with the JaynStan team.</p></header><section className={`rounded-3xl border p-6 sm:p-8 ${surface}`}><h2 className="font-serif text-2xl">Your work, shared by JaynStan.</h2><p className={`mt-3 max-w-2xl text-sm leading-6 ${muted}`}>Once approved, you can add projects, websites, PDFs, videos, writing, events, promotions, and classes to the shared portfolio.</p>{application?.status === 'pending' && <p className="mt-4 text-sm font-medium text-[#a88417]">Your application is being reviewed.</p>}{application?.status === 'rejected' && application.review_note && <p className="mt-4 text-sm text-red-500">Review note: {application.review_note}</p>}<Link to="/dashboard/provider-application" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#e6c34f] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#17170f]">{application?.status === 'pending' ? 'View application' : 'Apply to advertise'}<ArrowUpRight size={15}/></Link></section></div>;
+  if (user?.role === 'staff' && application?.status !== 'approved') return <div className="w-full space-y-6"><header className="relative overflow-hidden rounded-3xl bg-[#090a08] p-6 pt-9 text-white sm:p-8 sm:pt-10"><span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-white"/><span aria-hidden className="absolute inset-x-0 top-1 h-[5px] bg-[#e6c34f]"/><p className="font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#e6c34f]">Collective portfolio</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">Publishing access</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-white">Staff can apply to advertise work. An administrator must approve the application before listings can be published.</p></header><section className={`rounded-3xl border p-6 sm:p-8 ${surface}`}><div className="flex items-start gap-3"><ShieldCheck size={22} className="mt-1 text-[#a88417]"/><div><h2 className="font-serif text-2xl">{application?.status === 'pending' ? 'Your application is being reviewed' : application?.status === 'rejected' ? 'Update your application' : 'Apply to advertise your work'}</h2><p className={`mt-2 max-w-2xl text-sm leading-6 ${muted}`}>{application?.status === 'pending' ? 'You can use invoice tools while the team reviews your application. Publishing will be available after approval.' : application?.status === 'rejected' ? application.review_note || 'Please review and resubmit your provider application.' : 'Submit your provider application for review. Your invoice and rate-card access is managed separately through your membership or an administrator grant.'}</p><Link to="/dashboard/provider-application" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#e6c34f] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#17170f]">{application?.status === 'pending' ? 'View application' : application?.status === 'rejected' ? 'Update application' : 'Start application'}<ArrowUpRight size={15}/></Link><Link to="/dashboard/invoices" className="ml-3 mt-5 inline-flex items-center gap-2 rounded-full border border-base-300 px-5 py-3 text-xs font-bold uppercase tracking-wider">Invoice workspace</Link></div></div></section></div>;
 
   return <div className="w-full space-y-6">
     <header className="relative overflow-hidden rounded-3xl bg-[#090a08] p-6 pt-9 text-white shadow-sm sm:p-8 sm:pt-10"><span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-white"/><span aria-hidden className="absolute inset-x-0 top-1 h-[5px] bg-[#e6c34f]"/><div className="relative flex flex-wrap items-end justify-between gap-4"><div><p className="font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#e6c34f]">Collective portfolio</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">Advertise your work</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-white">Add projects, websites, PDFs, videos, writing, events, promotions, and classes to the shared portfolio. Client requests are handled by JaynStan.</p></div><a href="#add-work" className="inline-flex items-center gap-2 rounded-full bg-[#e6c34f] px-4 py-2.5 text-xs font-bold text-[#17170f]">Add a listing<ImagePlus size={15}/></a></div></header>
 
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Portfolio summary"><WorkStat icon={Layers3} label="Published listings" value={works.length} light={light}/><WorkStat icon={Star} label="Featured works" value={works.filter((work) => work.isFeatured).length} light={light}/><WorkStat icon={Video} label="Content types" value={new Set(works.map((work) => work.contentType)).size} light={light}/><WorkStat icon={ImagePlus} label="Publishing access" value={user?.role === 'user' ? 'Approved' : 'Admin'} light={light}/></section>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Portfolio summary"><WorkStat icon={Layers3} label="Published listings" value={works.length} light={light}/><WorkStat icon={Star} label="Featured works" value={works.filter((work) => work.isFeatured).length} light={light}/><WorkStat icon={Video} label="Content types" value={new Set(works.map((work) => work.contentType)).size} light={light}/><WorkStat icon={ImagePlus} label="Publishing access" value={user?.role === 'staff' ? 'Staff' : 'Admin'} light={light}/></section>
 
     <form id="add-work" onSubmit={submit} className={`rounded-3xl border p-5 shadow-sm sm:p-7 ${surface}`}>
       <div className="mb-5 flex items-center gap-3"><span className="rounded-xl bg-[#a88417]/10 p-3 text-[#a88417]"><ImagePlus size={19}/></span><div><h2 className="font-serif text-2xl">Create a listing</h2><p className={`text-xs ${muted}`}>Images are stored in Cloudinary. Link PDFs from Drive and videos from YouTube.</p></div></div>

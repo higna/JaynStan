@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { HomePage, AboutPage } from "./pages/Index";
 import { ServicesPage } from "./pages/Content";
 import ContactPage from "./pages/Content/ContactPage";
@@ -25,6 +25,8 @@ import TermsPage from "./pages/Index/TermsPage";
 import MyWorkPage from "./pages/Dashboard/MyWorkPage";
 import ProfilePage from "./pages/Dashboard/ProfilePage";
 import AdminSupportTicketsPage from "./pages/Dashboard/AdminSupportTicketsPage";
+import InvoiceWorkspacePage from "./pages/Dashboard/InvoiceWorkspacePage";
+import { useAuth } from "./context/AuthContext";
 
 const AppLayout = () => {
   const { theme } = useTheme();
@@ -55,9 +57,14 @@ const AppLayout = () => {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<DashboardHome />} />
-              <Route path="provider-application" element={<ProviderApplicationPage />} />
-              <Route path="my-work" element={<MyWorkPage />} />
+              <Route path="provider-application" element={<ProviderApplicationAccess />} />
+              <Route path="my-work" element={<AdvertiseWorkAccess />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="invoices" element={<InvoiceWorkspacePage />} />
+              <Route path="invoices/setup" element={<InvoiceWorkspacePage />} />
+              <Route path="invoices/rate-card" element={<InvoiceWorkspacePage />} />
+              <Route path="invoices/create" element={<InvoiceWorkspacePage />} />
+              <Route path="invoices/history" element={<InvoiceWorkspacePage />} />
               <Route path="admin/provider-applications" element={<AdminProviderApplicationsPage />} />
               <Route path="admin/support-tickets" element={<AdminSupportTicketsPage />} />
               <Route path="admin/featured-works" element={<AdminFeaturedWorksPage />} />
@@ -75,6 +82,16 @@ const AppLayout = () => {
     </>
   );
 };
+
+function ProviderApplicationAccess() {
+  const { user } = useAuth();
+  return user?.role === 'user' ? <Navigate to="/dashboard/invoices" replace /> : <ProviderApplicationPage />;
+}
+
+function AdvertiseWorkAccess() {
+  const { user } = useAuth();
+  return user?.role === 'user' ? <Navigate to="/dashboard/invoices" replace /> : <MyWorkPage />;
+}
 
 const App = () => {
   return (

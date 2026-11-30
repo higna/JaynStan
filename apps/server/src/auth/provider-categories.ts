@@ -6,7 +6,7 @@ export const PROVIDER_CATEGORIES = [
 ] as const;
 
 export type ProviderCategory = (typeof PROVIDER_CATEGORIES)[number];
-export type UserRole = 'user' | 'admin' | 'superadmin';
+export type UserRole = 'user' | 'staff' | 'admin' | 'superadmin';
 
 export interface AuthenticatedUser {
   id: string;

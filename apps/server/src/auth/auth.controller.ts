@@ -68,7 +68,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Change or revoke a platform account role' })
   updateUserRole(@Param('id', ParseUUIDPipe) id: string, @Body('role') role: string, @CurrentUser() actor: AuthenticatedUser) {
-    if (!['user', 'admin', 'superadmin'].includes(role)) throw new BadRequestException('Role must be user, admin, or superadmin.');
+    if (!['user', 'staff', 'admin', 'superadmin'].includes(role)) throw new BadRequestException('Role must be user, staff, admin, or superadmin.');
     return this.auth.updateUserRole(id, role as UserRole, actor);
   }
 
@@ -120,6 +120,20 @@ export class AuthController {
   @ApiOperation({ summary: 'Sign in with email and password' })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto.email, dto.password);
+  }
+
+  @Post('auth/refresh')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Rotate a refresh token and issue a new access token' })
+  refresh(@Body('refreshToken') refreshToken: string) {
+    return this.auth.refreshSession(refreshToken);
+  }
+
+  @Post('auth/logout')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Revoke the current refresh-token session' })
+  async logout(@Body('refreshToken') refreshToken: string) {
+    await this.auth.revokeRefreshSession(refreshToken);
   }
 
   @Get('auth/me')

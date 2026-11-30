@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Clock3, RefreshCw, X } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { useAuth } from '../../context/AuthContext';
 import { SERVICE_CATEGORIES, type ServiceCategoryId } from '../../domain/service-categories';
 import { apiRequest } from '../../lib/api';

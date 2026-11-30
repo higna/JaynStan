@@ -1,15 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
-import toast from 'react-hot-toast';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import toast from '../../lib/toast';
 import { ApiError, apiRequest, apiUrl } from '../../lib/api';
-import { useAuth, type AuthUser } from '../../context/AuthContext';
-
-type AuthResult = { accessToken: string; tokenType: 'Bearer'; user: AuthUser };
+import { useAuth, type AuthResult } from '../../context/AuthContext';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { setSession } = useAuth();
+  const location = useLocation();
+  const { setSession, user, ready } = useAuth();
+  const requestedPath = new URLSearchParams(location.search).get('returnTo');
+  const returnTo = requestedPath?.startsWith('/') && !requestedPath.startsWith('//') ? requestedPath : '/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export default function LoginPage() {
         method: 'POST', body: JSON.stringify({ email, password }),
       });
       setSession(result);
-      navigate('/');
+      navigate(returnTo, { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         toast.custom((t) => <div role="alert" className={`w-[min(25rem,calc(100vw-2rem))] rounded-2xl border border-[#e6c34f]/25 bg-[#171813] p-4 text-[#f4f1e8] shadow-2xl ${t.visible ? 'opacity-100' : 'opacity-0'}`}><p className="text-sm font-semibold">You are not a staff member of the platform.</p><p className="mt-1 text-xs leading-5 text-white/60">If you would like to partner with JaynStan, kindly reach out to our team.</p><Link to="/contact?subject=partnership" onClick={() => toast.dismiss(t.id)} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#e6c34f] hover:underline">Contact support <ArrowLeft className="rotate-180" size={13} /></Link></div>, { duration: 7500, position: 'top-center' });
@@ -34,6 +35,9 @@ export default function LoginPage() {
       setBusy(false);
     }
   }
+
+  if (!ready) return <div className="min-h-screen bg-[#0b0b09]" />;
+  if (user) return <Navigate replace to={returnTo} />;
 
   return <AuthShell title="Staff sign in" subtitle="Sign in to manage your work and collaborate with the JaynStan team.">
     <form onSubmit={submit} className="space-y-5">

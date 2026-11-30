@@ -39,7 +39,8 @@ interface GoogleProfile {
   picture?: string;
 }
 
-type AuthResponse = { accessToken: string; tokenType: 'Bearer'; user: AuthenticatedUser };
+type AuthResponse = { accessToken: string; refreshToken: string; tokenType: 'Bearer'; user: AuthenticatedUser };
+type RefreshRow = { id: string; user_id: string; session_id: string; token_hash: string; expires_at: Date; revoked_at: Date | null; rotated_at: Date | null };
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -72,7 +73,52 @@ export class AuthService implements OnModuleInit {
     return this.issueTokens(user);
   }
 
-  async createManagedAccount(input: { fullName: string; email: string; role?: 'user' | 'admin' }, creator: AuthenticatedUser) {
+  async refreshSession(refreshToken: string): Promise<AuthResponse> {
+    if (typeof refreshToken !== 'string' || refreshToken.length < 40 || refreshToken.length > 200) {
+      throw new UnauthorizedException('Your session has expired. Please sign in again.');
+    }
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    return this.database.transaction(async (client) => {
+      const found = await client.query<RefreshRow>(
+        'SELECT id, user_id, session_id, token_hash, expires_at, revoked_at, rotated_at FROM auth_refresh_tokens WHERE token_hash = $1 FOR UPDATE',
+        [tokenHash],
+      );
+      const session = found.rows[0];
+      const recentlyRotated = session?.rotated_at && new Date(session.rotated_at).getTime() > Date.now() - 30_000;
+      if (!session || new Date(session.expires_at).getTime() <= Date.now() || (session.revoked_at && !recentlyRotated)) {
+        throw new UnauthorizedException('Your session has expired. Please sign in again.');
+      }
+      const userResult = await client.query<UserRow>(
+        `SELECT id, full_name, email, password_hash, google_subject, profile_image_url, phone, role, email_verified FROM users WHERE id = $1`,
+        [session.user_id],
+      );
+      const user = userResult.rows[0];
+      if (!user || !user.email_verified) throw new UnauthorizedException('Your account is no longer available.');
+      const nextRefreshToken = randomBytes(48).toString('base64url');
+      const nextHash = createHash('sha256').update(nextRefreshToken).digest('hex');
+      if (!session.revoked_at) {
+        await client.query('UPDATE auth_refresh_tokens SET revoked_at = now(), rotated_at = now() WHERE id = $1', [session.id]);
+      }
+      await client.query(
+        `INSERT INTO auth_refresh_tokens (id, user_id, session_id, token_hash, expires_at) VALUES ($1, $2, $3, $4, now() + interval '30 days')`,
+        [randomUUID(), user.id, session.session_id, nextHash],
+      );
+      const publicUser = this.toPublicUser(user);
+      const accessToken = await this.jwt.signAsync({ sub: publicUser.id, email: publicUser.email, role: publicUser.role });
+      return { accessToken, refreshToken: nextRefreshToken, tokenType: 'Bearer', user: publicUser };
+    });
+  }
+
+  async revokeRefreshSession(refreshToken: string): Promise<void> {
+    if (typeof refreshToken !== 'string' || !refreshToken) return;
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    await this.database.query(
+      `UPDATE auth_refresh_tokens SET revoked_at = COALESCE(revoked_at, now()) WHERE session_id = (SELECT session_id FROM auth_refresh_tokens WHERE token_hash = $1)`,
+      [tokenHash],
+    );
+  }
+
+  async createManagedAccount(input: { fullName: string; email: string; role?: 'user' | 'staff' | 'admin' }, creator: AuthenticatedUser) {
     const role = input.role ?? 'user';
     if (role === 'admin' && creator.role !== 'superadmin') {
       throw new ForbiddenException('Only a superadmin can grant administrator access.');
@@ -83,8 +129,8 @@ export class AuthService implements OnModuleInit {
     let created: UserRow;
     try {
       const result = await this.database.query<UserRow>(
-        `INSERT INTO users (id, full_name, email, password_hash, role, email_verified)
-         VALUES ($1, $2, $3, $4, $5, false)
+        `INSERT INTO users (id, full_name, email, password_hash, role, email_verified, activation_pending)
+         VALUES ($1, $2, $3, $4, $5, false, true)
          RETURNING id, full_name, email, password_hash, google_subject, profile_image_url, phone, role, email_verified`,
         [id, input.fullName.trim(), email, unusablePasswordHash, role],
       );
@@ -106,8 +152,18 @@ export class AuthService implements OnModuleInit {
     const search = searchInput.trim().slice(0, 120);
     const result = await this.database.query(
       `SELECT u.id, u.full_name, u.email, u.phone, u.role, u.email_verified, u.profile_image_url,
-              u.created_at, a.status AS provider_status
-       FROM users u LEFT JOIN LATERAL (
+              u.created_at, a.status AS provider_status,
+              CASE WHEN u.role IN ('admin','superadmin') THEN 'admin'
+                   WHEN m.paid_through > now() THEN 'paid'
+                   WHEN m.admin_access_until > now() THEN 'admin_grant'
+                   WHEN m.trial_ends_at > now() THEN 'trial'
+                   WHEN m.user_id IS NULL THEN 'not_started'
+                   ELSE 'expired' END AS invoice_access_status,
+              CASE WHEN m.paid_through > now() THEN m.paid_through
+                   WHEN m.admin_access_until > now() THEN m.admin_access_until
+                   ELSE m.trial_ends_at END AS invoice_access_until
+       FROM users u LEFT JOIN invoice_memberships m ON m.user_id = u.id
+       LEFT JOIN LATERAL (
          SELECT status FROM provider_applications WHERE user_id = u.id ORDER BY created_at DESC LIMIT 1
        ) a ON true
        WHERE ($1 = '' OR u.full_name ILIKE '%' || $1 || '%' OR u.email ILIKE '%' || $1 || '%')
@@ -118,7 +174,7 @@ export class AuthService implements OnModuleInit {
 
   async updateUserRole(userId: string, role: UserRole, actor: AuthenticatedUser) {
     if (userId === actor.id) throw new ForbiddenException('You cannot change your own account role.');
-    if (role !== 'user' && actor.role !== 'superadmin') {
+    if ((role === 'admin' || role === 'superadmin') && actor.role !== 'superadmin') {
       throw new ForbiddenException('Only a superadmin can grant administrator access.');
     }
     const target = await this.database.query<{ role: UserRole }>('SELECT role FROM users WHERE id = $1', [userId]);
@@ -130,6 +186,12 @@ export class AuthService implements OnModuleInit {
       `UPDATE users SET role = $2, updated_at = now() WHERE id = $1
        RETURNING id, full_name, email, role, updated_at`, [userId, role],
     );
+    if (role === 'user') {
+      await this.database.query(
+        `UPDATE provider_applications SET status='rejected',review_note='Publishing access was revoked by an administrator.',reviewed_by=$2,reviewed_at=now(),updated_at=now()
+         WHERE user_id=$1 AND status='approved'`, [userId, actor.id],
+      );
+    }
     return result.rows[0];
   }
 
@@ -246,8 +308,26 @@ export class AuthService implements OnModuleInit {
   async resetPassword(token: string, password: string): Promise<{ message: string }> {
     const userId = await this.consumeActionToken('reset', token);
     const passwordHash = await hash(password, 12);
-    const result = await this.database.query('UPDATE users SET password_hash = $2, email_verified = true, updated_at = now() WHERE id = $1 RETURNING id', [userId, passwordHash]);
-    if (!result.rowCount) throw new UnauthorizedException('Reset link is invalid or expired.');
+    await this.database.transaction(async (client) => {
+      const account = await client.query<{ activation_pending: boolean }>(
+        'SELECT activation_pending FROM users WHERE id = $1 FOR UPDATE', [userId],
+      );
+      if (!account.rowCount) throw new UnauthorizedException('Reset link is invalid or expired.');
+      await client.query(
+        'UPDATE users SET password_hash = $2, email_verified = true, activation_pending = false, updated_at = now() WHERE id = $1',
+        [userId, passwordHash],
+      );
+      if (account.rows[0].activation_pending) {
+        await client.query(
+          `INSERT INTO invoice_memberships (user_id, trial_started_at, trial_ends_at)
+           VALUES ($1, now(), now() + interval '3 days')
+           ON CONFLICT (user_id) DO UPDATE SET
+             trial_started_at = COALESCE(invoice_memberships.trial_started_at, EXCLUDED.trial_started_at),
+             trial_ends_at = COALESCE(invoice_memberships.trial_ends_at, EXCLUDED.trial_ends_at),
+             updated_at = now()`, [userId],
+        );
+      }
+    });
     return { message: 'Password updated. You can now sign in.' };
   }
 
@@ -269,12 +349,12 @@ export class AuthService implements OnModuleInit {
     const link = `${frontendUrl}/${action === 'verify' ? 'verify-email' : 'reset-password'}?token=${encodeURIComponent(token)}`;
     const isVerify = action === 'verify';
     const isInvite = action === 'invite';
-    const title = isVerify ? 'Confirm your email address' : isInvite ? 'Your JaynStan account is ready' : 'Reset your password';
+    const title = isVerify ? 'Confirm your email address' : isInvite ? "You're invited to JaynStan" : 'Reset your password';
     const actionLabel = isVerify ? 'Verify email' : isInvite ? 'Set up your account' : 'Choose a new password';
     const description = isVerify ? 'Confirm your email to finish setting up your JaynStan account.' : isInvite ? 'A JaynStan account has been created for you. Set a password to activate it and sign in.' : 'We received a request to change your JaynStan password.';
     const sent = await this.mail.sendBrandedEmail({
       to: user.email,
-      subject: isVerify ? 'Verify your JaynStan email' : isInvite ? 'Your JaynStan account is ready' : 'Reset your JaynStan password',
+      subject: isVerify ? 'Verify your JaynStan email' : isInvite ? 'Your JaynStan invitation' : 'Reset your JaynStan password',
       preheader: isVerify ? 'One quick step to verify your email.' : isInvite ? 'Set a password to access your JaynStan account.' : 'Use this secure link to choose a new password.',
       eyebrow: isVerify ? 'Email verification' : isInvite ? 'Team invitation' : 'Password reset',
       title,
@@ -467,7 +547,7 @@ export class AuthService implements OnModuleInit {
       );
       if (decision === 'approved') {
         await client.query(
-          `UPDATE users SET full_name = $2, phone = $3, updated_at = now()
+          `UPDATE users SET full_name = $2, phone = $3, role = 'staff', updated_at = now()
            WHERE id = $1`,
           [result.rows[0].user_id, result.rows[0].full_name, result.rows[0].phone],
         );
@@ -484,6 +564,7 @@ export class AuthService implements OnModuleInit {
       [applicationId, reviewNote?.trim() || 'Provider access was revoked by an administrator.', reviewerId],
     );
     if (!result.rowCount) throw new NotFoundException('Approved provider application not found.');
+    await this.database.query(`UPDATE users SET role='user',updated_at=now() WHERE id=$1 AND role='staff'`, [result.rows[0].user_id]);
     return result.rows[0];
   }
 
@@ -536,7 +617,14 @@ export class AuthService implements OnModuleInit {
   private async issueTokens(row: UserRow): Promise<AuthResponse> {
     const user = this.toPublicUser(row);
     const accessToken = await this.jwt.signAsync({ sub: user.id, email: user.email, role: user.role });
-    return { accessToken, tokenType: 'Bearer', user };
+    const refreshToken = randomBytes(48).toString('base64url');
+    const sessionId = randomUUID();
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    await this.database.query(
+      `INSERT INTO auth_refresh_tokens (id, user_id, session_id, token_hash, expires_at) VALUES ($1, $2, $3, $4, now() + interval '30 days')`,
+      [randomUUID(), user.id, sessionId, tokenHash],
+    );
+    return { accessToken, refreshToken, tokenType: 'Bearer', user };
   }
 
   private toPublicUser(row: UserRow): AuthenticatedUser {

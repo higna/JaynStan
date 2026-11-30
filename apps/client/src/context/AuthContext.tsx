@@ -7,13 +7,13 @@ export type AuthUser = {
   email: string;
   profileImageUrl: string | null;
   phone: string | null;
-  role: 'user' | 'admin' | 'superadmin';
+  role: 'user' | 'staff' | 'admin' | 'superadmin';
   emailVerified: boolean;
   disciplines?: string[];
   hasPassword?: boolean;
 };
 
-type AuthResult = { accessToken: string; tokenType: 'Bearer'; user: AuthUser };
+export type AuthResult = { accessToken: string; refreshToken: string; tokenType: 'Bearer'; user: AuthUser };
 type AuthContextValue = {
   user: AuthUser | null;
   token: string | null;
@@ -24,6 +24,7 @@ type AuthContextValue = {
 };
 
 const STORAGE_KEY = 'jaynstan.access-token';
+const REFRESH_STORAGE_KEY = 'jaynstan.refresh-token';
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -51,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         if (!cancelled) {
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(REFRESH_STORAGE_KEY);
           setToken(null);
           setUser(null);
         }
@@ -74,13 +76,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const syncSession = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY) return;
+      if (event.key !== STORAGE_KEY && event.key !== REFRESH_STORAGE_KEY) return;
       setUser(null);
-      setToken(event.newValue);
-      setReady(!event.newValue);
+      const nextToken = localStorage.getItem(STORAGE_KEY);
+      setToken(nextToken);
+      setReady(!nextToken);
     };
     window.addEventListener('storage', syncSession);
     return () => window.removeEventListener('storage', syncSession);
+  }, []);
+
+  useEffect(() => {
+    const refreshed = (event: Event) => {
+      const nextToken = (event as CustomEvent<{ accessToken: string }>).detail?.accessToken;
+      if (nextToken) setToken(nextToken);
+    };
+    const expired = () => { setToken(null); setUser(null); setReady(true); };
+    window.addEventListener('jaynstan:session-refreshed', refreshed);
+    window.addEventListener('jaynstan:session-expired', expired);
+    return () => {
+      window.removeEventListener('jaynstan:session-refreshed', refreshed);
+      window.removeEventListener('jaynstan:session-expired', expired);
+    };
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
@@ -89,13 +106,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ready,
     setSession: (result) => {
       localStorage.setItem(STORAGE_KEY, result.accessToken);
+      localStorage.setItem(REFRESH_STORAGE_KEY, result.refreshToken);
       setToken(result.accessToken);
       setUser(result.user);
       setReady(true);
     },
     updateUser,
     signOut: () => {
+      const refreshToken = localStorage.getItem(REFRESH_STORAGE_KEY);
+      if (refreshToken) void apiRequest('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }).catch(() => undefined);
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(REFRESH_STORAGE_KEY);
       setToken(null);
       setUser(null);
       setReady(true);
