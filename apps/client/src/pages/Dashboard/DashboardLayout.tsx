@@ -46,15 +46,15 @@ export default function DashboardLayout() {
   ];
 
   return <div className={`dashboard-shell min-h-screen ${isLight ? 'bg-base-100 text-base-content' : 'bg-[#0d0e0b] text-[#f4f1e8]'}`}>
-    <header className={`sticky top-0 z-40 flex h-16 items-center justify-between border-b px-4 backdrop-blur-xl sm:px-7 ${isLight ? 'border-base-300 bg-base-100/90' : 'border-white/10 bg-[#11120f]/90'}`}>
-      <div className="flex items-center gap-3">
-        <button onClick={() => setMobileOpen(!mobileOpen)} className={`rounded-lg p-2 md:hidden ${isLight ? 'text-base-content/65 hover:bg-base-200' : 'text-white/65 hover:bg-white/5'}`} aria-label="Toggle workspace navigation">{mobileOpen ? <X size={19} /> : <Menu size={19} />}</button>
-        <Link to="/" className="font-serif text-xl font-semibold tracking-wide">JAYNSTAN<span className="ml-2 font-mono text-[10px] tracking-[.2em] text-[#e6c34f]">WORKSPACE</span></Link>
+    <header className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-2 border-b px-2.5 backdrop-blur-xl sm:px-7 ${isLight ? 'border-base-300 bg-base-100/90' : 'border-white/10 bg-[#11120f]/90'}`}>
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+        <button onClick={() => setMobileOpen(!mobileOpen)} className={`shrink-0 rounded-lg p-2 md:hidden ${isLight ? 'text-base-content/65 hover:bg-base-200' : 'text-white/65 hover:bg-white/5'}`} aria-label={mobileOpen ? 'Close workspace navigation' : 'Open workspace navigation'} aria-expanded={mobileOpen}>{mobileOpen ? <X size={19} /> : <Menu size={19} />}</button>
+        <Link to="/" className="truncate whitespace-nowrap font-serif text-lg font-semibold tracking-wide sm:text-xl">JAYNSTAN<span className="ml-1.5 hidden font-mono text-[10px] tracking-[.2em] text-[#e6c34f] min-[380px]:inline sm:ml-2">WORKSPACE</span></Link>
       </div>
-      <div className="flex items-center gap-3 text-sm">
+      <div className="flex shrink-0 items-center gap-1 text-sm sm:gap-3">
         <button type="button" onClick={toggleTheme} aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`} title={`Switch to ${isLight ? 'dark' : 'light'} mode`} className={`rounded-full p-2 transition ${isLight ? 'text-base-content/70 hover:bg-base-200 hover:text-base-content' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>{isLight ? <Moon size={18} /> : <Sun size={18} />}</button>
         <span className={`hidden sm:inline ${isLight ? 'text-base-content/55' : 'text-white/55'}`}>{user.fullName}</span>
-        <span className="rounded-full border border-[#e6c34f]/30 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#e6c34f]">{user.role}</span>
+        <span className="hidden rounded-full border border-[#e6c34f]/30 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#e6c34f] sm:inline">{user.role}</span>
         <button onClick={() => { signOut(); navigate('/'); }} className={`flex items-center gap-2 rounded-lg px-2.5 py-2 transition ${isLight ? 'text-base-content/60 hover:bg-base-200 hover:text-base-content' : 'text-white/60 hover:bg-white/5 hover:text-white'}`}><LogOut size={16} /><span className="hidden sm:inline">Sign out</span></button>
       </div>
     </header>
