@@ -265,7 +265,8 @@ export class InvoicesService {
       throw new BadRequestException('Administrator accounts already have invoice access.');
     }
     const secretKey = this.config.get<string>('PAYSTACK_SECRET_KEY');
-    const priceNgn = Number(this.config.get<string>(period === 'monthly' ? 'INVOICE_MONTHLY_PRICE_NGN' : 'INVOICE_ANNUAL_PRICE_NGN'));
+    const prices = await this.getMembershipPrices();
+    const priceNgn = period === 'monthly' ? prices.monthlyPriceNgn : prices.annualPriceNgn;
     if (!secretKey || !Number.isFinite(priceNgn) || priceNgn <= 0 || !Number.isSafeInteger(Math.round(priceNgn * 100))) {
       throw new ServiceUnavailableException(`${period === 'monthly' ? 'Monthly' : 'Yearly'} membership payments are not configured yet. Contact an administrator during setup.`);
     }
@@ -283,7 +284,7 @@ export class InvoicesService {
         headers: { authorization: `Bearer ${secretKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           email: user.email, amount: amountKobo, currency: 'NGN', reference,
-          callback_url: new URL('/dashboard/invoices', frontendUrl).toString(),
+          callback_url: this.config.get<string>('PAYSTACK_CALLBACK_URL') || new URL('/dashboard/invoices', frontendUrl).toString(),
           metadata: { user_id: user.id, purpose: 'jaynstan_invoice_membership', membership_period: period },
         }),
         signal: AbortSignal.timeout(10000),
@@ -424,11 +425,10 @@ export class InvoicesService {
   }
 
   private async getMembership(user: AuthenticatedUser) {
-    const monthlyPrice = Number(this.config.get<string>('INVOICE_MONTHLY_PRICE_NGN'));
-    const annualPrice = Number(this.config.get<string>('INVOICE_ANNUAL_PRICE_NGN'));
+    const prices = await this.getMembershipPrices();
     const plans = {
-      monthlyPriceNgn: Number.isFinite(monthlyPrice) && monthlyPrice > 0 ? monthlyPrice : null,
-      annualPriceNgn: Number.isFinite(annualPrice) && annualPrice > 0 ? annualPrice : null,
+      monthlyPriceNgn: prices.monthlyPriceNgn,
+      annualPriceNgn: prices.annualPriceNgn,
     };
     if (user.role === 'admin' || user.role === 'superadmin') {
       return { status: 'admin' as const, canCreate: true, trialEndsAt: null, accessUntil: null, daysRemaining: null, ...plans };
@@ -458,6 +458,33 @@ export class InvoicesService {
       daysRemaining: accessUntil && accessUntil.getTime() > now ? Math.ceil((accessUntil.getTime() - now) / 86400000) : 0,
       ...plans,
     };
+  }
+
+  async getMembershipPrices() {
+    const result = await this.database.query<{ monthly_price_ngn: string; annual_price_ngn: string }>('SELECT monthly_price_ngn, annual_price_ngn FROM invoice_membership_prices WHERE id=true');
+    const row = result.rows[0];
+    const monthly = Number(row?.monthly_price_ngn);
+    const annual = Number(row?.annual_price_ngn);
+    return { monthlyPriceNgn: Number.isFinite(monthly) && monthly > 0 ? monthly : null, annualPriceNgn: Number.isFinite(annual) && annual > 0 ? annual : null };
+  }
+
+  getPaystackUrls() {
+    const frontendUrl = (this.config.get<string>('PAYSTACK_CALLBACK_URL') || `${this.config.get<string>('PUBLIC_URL') || this.config.get<string>('FRONTEND_URL') || 'http://localhost:2000'}/dashboard/invoices`).replace(/\/$/, '');
+    const backendUrl = (this.config.get<string>('BACKEND_URL') || `http://localhost:${this.config.get<string>('SERVER_PORT', '2500')}`).replace(/\/$/, '');
+    return {
+      callbackUrl: frontendUrl,
+      webhookUrl: this.config.get<string>('PAYSTACK_WEBHOOK_URL') || `${backendUrl}/api/invoices/membership/paystack-webhook`,
+    };
+  }
+
+  async updateMembershipPrices(monthly: number, annual: number) {
+    if (!Number.isFinite(monthly) || monthly <= 0 || !Number.isFinite(annual) || annual <= 0) throw new BadRequestException('Both prices must be positive amounts in naira.');
+    const result = await this.database.query<{ monthly_price_ngn: string; annual_price_ngn: string }>(
+      `INSERT INTO invoice_membership_prices (id, monthly_price_ngn, annual_price_ngn) VALUES (true,$1,$2)
+       ON CONFLICT (id) DO UPDATE SET monthly_price_ngn=EXCLUDED.monthly_price_ngn, annual_price_ngn=EXCLUDED.annual_price_ngn, updated_at=now()
+       RETURNING monthly_price_ngn, annual_price_ngn`, [monthly, annual],
+    );
+    return { monthlyPriceNgn: Number(result.rows[0].monthly_price_ngn), annualPriceNgn: Number(result.rows[0].annual_price_ngn) };
   }
 
   private async requireAccess(user: AuthenticatedUser) {

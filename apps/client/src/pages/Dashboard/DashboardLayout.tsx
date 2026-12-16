@@ -28,6 +28,7 @@ export default function DashboardLayout() {
       { to: '/dashboard/admin/featured-works', label: 'Featured works', icon: Star },
       { to: '/dashboard/admin/site-links', label: 'Social links', icon: Link2 },
       { to: '/dashboard/admin/homepage-stats', label: 'Homepage stats', icon: ChartNoAxesColumnIncreasing },
+      { to: '/dashboard/admin/invoice-prices', label: 'Paystack setup', icon: ReceiptText },
       { to: '/dashboard/admin/support-tickets', label: 'Support tickets', icon: LifeBuoy },
     ] },
     { label: 'Users', items: [

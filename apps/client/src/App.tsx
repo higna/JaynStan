@@ -21,6 +21,7 @@ import AdminAccountsPage from "./pages/Dashboard/AdminAccountsPage";
 import AdminUsersPage from "./pages/Dashboard/AdminUsersPage";
 import AdminSocialLinksPage from "./pages/Dashboard/AdminSocialLinksPage";
 import AdminHomepageStatsPage from "./pages/Dashboard/AdminHomepageStatsPage";
+import AdminInvoicePricesPage from "./pages/Dashboard/AdminInvoicePricesPage";
 import TermsPage from "./pages/Index/TermsPage";
 import MyWorkPage from "./pages/Dashboard/MyWorkPage";
 import ProfilePage from "./pages/Dashboard/ProfilePage";
@@ -72,6 +73,7 @@ const AppLayout = () => {
               <Route path="admin/users" element={<AdminUsersPage />} />
               <Route path="admin/site-links" element={<AdminSocialLinksPage />} />
               <Route path="admin/homepage-stats" element={<AdminHomepageStatsPage />} />
+              <Route path="admin/invoice-prices" element={<AdminInvoicePricesPage />} />
             </Route>
           </Routes>
         </main>

@@ -24,6 +24,23 @@ export class InvoicesController {
   @ApiOperation({ summary: 'Load business details, invoice membership, rate card and recent invoices' })
   workspace(@CurrentUser() user: AuthenticatedUser) { return this.invoices.getWorkspace(user); }
 
+  @Get('admin/invoices/membership-prices')
+  @UseGuards(RolesGuard)
+  @Roles('superadmin')
+  getMembershipPrices() { return this.invoices.getMembershipPrices(); }
+
+  @Get('admin/invoices/paystack-urls')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'superadmin')
+  getPaystackUrls() { return this.invoices.getPaystackUrls(); }
+
+  @Put('admin/invoices/membership-prices')
+  @UseGuards(RolesGuard)
+  @Roles('superadmin')
+  updateMembershipPrices(@Body() body: { monthlyPriceNgn: number; annualPriceNgn: number }) {
+    return this.invoices.updateMembershipPrices(body.monthlyPriceNgn, body.annualPriceNgn);
+  }
+
   @Put('invoices/business')
   @ApiOperation({ summary: 'Register or update the current user business profile' })
   saveBusiness(@CurrentUser() user: AuthenticatedUser, @Body() input: UpsertBusinessDto) {
