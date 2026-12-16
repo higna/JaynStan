@@ -267,7 +267,7 @@ export class InvoicesService {
     const secretKey = this.config.get<string>('PAYSTACK_SECRET_KEY');
     const prices = await this.getMembershipPrices();
     const priceNgn = period === 'monthly' ? prices.monthlyPriceNgn : prices.annualPriceNgn;
-    if (!secretKey || !Number.isFinite(priceNgn) || priceNgn <= 0 || !Number.isSafeInteger(Math.round(priceNgn * 100))) {
+    if (!secretKey || priceNgn === null || !Number.isFinite(priceNgn) || priceNgn <= 0 || !Number.isSafeInteger(Math.round(priceNgn * 100))) {
       throw new ServiceUnavailableException(`${period === 'monthly' ? 'Monthly' : 'Yearly'} membership payments are not configured yet. Contact an administrator during setup.`);
     }
     const reference = `JSINV-${randomUUID()}`;
